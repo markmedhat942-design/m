@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>رحلة لقلبك 3D 💍❤️</title>
+    <!-- خطوط عربية أنيقة من جوجل -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- مكتبة Three.js ثلاثية الأبعاد -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Cairo', 'Tajawal', sans-serif;
+            background-color: #12081d;
+            touch-action: none;
+        }
+
+        input, textarea {
+            user-select: text !important;
+            -webkit-user-select: text !important;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        .glass-dark {
+            background: rgba(22, 11, 36, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1.5px solid rgba(255, 182, 193, 0.35);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+        }
+
+        .glass-light {
+            background: rgba(255, 250, 252, 0.96);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 2px solid rgba(255, 192, 203, 0.85);
+            box-shadow: 0 24px 60px rgba(225, 29, 72, 0.38);
+        }
+
+        /* عصا التحكم الافتراضية للموبايل */
+        #joystickZone {
+            width: 126px;
+            height: 126px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.14);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            backdrop-filter: blur(8px);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
+        }
+
+        #joystickKnob {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #fb7185, #f43f5e);
+            border: 2px solid #ffe4e6;
+            box-shadow: 0 4px 15px rgba(244, 63, 94, 0.65);
+            position: absolute;
+            transform: translate(0px, 0px);
+            transition: transform 0.05s ease-out;
+        }
+
+        .jump-btn {
+            background: linear-gradient(135deg, rgba(244, 63, 94, 0.8), rgba(236, 72, 153, 0.8));
+            border: 2px solid rgba(255, 228, 230, 0.7);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 8px 25px rgba(244, 63, 94, 0.45);
+            transition: transform 0.1s ease;
+        }
+        .jump-btn:active {
+            transform: scale(0.9);
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            15% { transform: scale(1.14); }
+            30% { transform: scale(1); }
+            45% { transform: scale(1.09); }
+        }
+        .animate-heartbeat {
+            animation: heartbeat 1.5s infinite ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px) rotate(-3deg); }
+            75% { transform: translateX(7px) rotate(3deg); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(244, 63, 94, 0.65);
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- حاوية المشهد ثلاثي الأبعاد -->
+    <div id="canvas-container"></div>
+
+    <!-- الشريط العلوي (HUD) -->
+    <div id="hudTop" class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <!-- شريط التقدم -->
+        <div class="glass-dark px-3.5 py-2 rounded-2xl flex items-center gap-2.5 flex-1 max-w-md pointer-events-auto">
+            <span id="stageLabel" class="text-xs font-extrabold text-pink-300 whitespace-nowrap">بداية الحكاية</span>
+            <div class="w-full bg-white/15 rounded-full h-2.5 overflow-hidden">
+                <div id="progressBar" class="bg-gradient-to-l from-amber-400 via-pink-500 to-rose-500 h-full rounded-full transition-all duration-200" style="width: 2%"></div>
+            </div>
+            <span class="text-sm">💍</span>
+        </div>
+
+        <!-- عداد القلوب والمفاتيح + أزرار الصوت والتعديل -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <div class="glass-dark px-3 py-1.5 rounded-2xl flex items-center gap-2 text-white text-xs sm:text-sm font-bold">
+                <span>❤️ <span id="heartsVal">0</span></span>
+                <span class="text-white/30">|</span>
+                <span>🔑 <span id="keysVal">0</span>/3</span>
+            </div>
+
+            <button id="hudEditBtn" onclick="openEditorModal()" title="تعديل الرسائل والصورة"
+                class="glass-dark px-3 h-10 rounded-full flex items-center justify-center gap-1 text-amber-300 text-xs sm:text-sm font-bold hover:scale-105 active:scale-95 transition cursor-pointer">
+                <span>⚙️</span>
+                <span class="hidden sm:inline">تعديل</span>
+            </button>
+
+            <button id="soundToggleBtn" onclick="toggleSound()" aria-label="الصوت"
+                class="glass-dark w-10 h-10 rounded-full flex items-center justify-center text-white text-base hover:scale-105 active:scale-95 transition cursor-pointer">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- كارت رسالة الذكرى العائم أثناء المشي -->
+    <div id="memoryCard" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-md transition-all duration-500 opacity-0 -translate-y-6 pointer-events-none">
+        <div class="glass-dark px-5 py-4 rounded-2xl text-center border-pink-400/50 shadow-2xl">
+            <div class="flex items-center justify-center gap-1.5 text-xs font-extrabold text-amber-300 mb-1">
+                <span>✨</span>
+                <span id="memoryCardTitle">ذكرى جميلة</span>
+                <span>✨</span>
+            </div>
+            <p id="memoryCardBody" class="text-sm sm:text-base font-bold text-white leading-relaxed"></p>
+        </div>
+    </div>
+
+    <!-- أدوات التحكم للموبايل والتابلت -->
+    <div id="touchControls" class="fixed bottom-5 left-5 right-5 z-20 flex items-end justify-between pointer-events-none hidden" dir="ltr">
+        <!-- عصا التحكم الدائرية (يسار الشاشة) -->
+        <div id="joystickZone" class="pointer-events-auto">
+            <div id="joystickKnob"></div>
+        </div>
+
+        <!-- زر القفز (يمين الشاشة) -->
+        <div class="pointer-events-auto flex flex-col items-center gap-2">
+            <button id="mobileJumpBtn" class="jump-btn w-20 h-20 rounded-full flex flex-col items-center justify-center text-white font-black shadow-xl">
+                <span class="text-2xl leading-none">⬆️</span>
+                <span class="text-xs mt-1">نط</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- شاشة البداية -->
+    <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm">
+        <div class="glass-dark max-w-md w-full rounded-3xl p-5 sm:p-7 text-center text-white relative">
+            <!-- زر التعديل في شاشة البداية -->
+            <button id="startEditBtn" onclick="openEditorModal()"
+                class="absolute top-3.5 left-3.5 bg-white/10 hover:bg-white/20 border border-amber-300/40 text-amber-200 text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1 transition cursor-pointer">
+                <span>⚙️</span>
+                <span>تعديل الرسائل والصورة</span>
+            </button>
+
+            <!-- معاينة صورتكم في شاشة البداية مع زر سريع لرفع صورتكم الأصلية -->
+            <div class="relative w-24 h-28 mx-auto mt-6 mb-3 rounded-2xl overflow-hidden border-2 border-amber-300 shadow-lg shadow-rose-500/30">
+                <img id="startPhotoPreview" alt="صورتنا" class="w-full h-full object-cover">
+                <label id="quickUploadBadge" title="ارفع صورتكم الأصلية من المعرض"
+                    class="absolute bottom-1 right-1 bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer shadow">
+                    📸 صورتكم
+                    <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                </label>
+            </div>
+
+            <h1 id="uiStartTitle" class="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-200 via-rose-200 to-amber-200 mb-2">
+                رحلة 3D لقلبك ✨
+            </h1>
+            <p id="uiStartSubtitle" class="text-xs sm:text-sm text-pink-100/90 leading-relaxed mb-4">
+                اتحرك بشخصيتك في طريقنا المتعرج وسط البحيرة، شوف ذكرياتنا وصورتنا في الطريق واجمع مفاتيح القلب التلاتة عشان توصل لآخر الطريق.. مستنياك هناك! 💍
+            </p>
+
+            <div class="bg-white/10 rounded-2xl p-2.5 mb-5 text-xs text-amber-200 font-semibold space-y-1">
+                <div>📱 الموبايل: حرك الدايرة شمال الشاشة للمشي + زرار (نط) يمين</div>
+                <div>💻 الكمبيوتر: الأسهم أو (WASD) + مسطرة (Space) للقفز</div>
+            </div>
+
+            <button onclick="startGame()"
+                class="w-full py-3.5 bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500 text-white font-black text-lg rounded-2xl shadow-lg shadow-rose-500/40 hover:scale-[1.02] active:scale-95 transition cursor-pointer">
+                ابدأ المغامرة 🚀❤️
+            </button>
+        </div>
+    </div>
+
+    <!-- نافذة طلب الزواج النهائية -->
+    <div id="proposalModal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+        <div class="glass-light max-w-md w-full rounded-3xl p-6 sm:p-8 text-center relative overflow-hidden">
+            <!-- أيقونة الخاتم الماسي -->
+            <div class="w-24 h-24 mx-auto mb-3 rounded-full bg-gradient-to-b from-amber-50 to-pink-100 border-4 border-amber-300 flex items-center justify-center shadow-xl animate-heartbeat">
+                <svg class="w-14 h-14" viewBox="0 0 64 64" fill="none">
+                    <circle cx="32" cy="40" r="16" stroke="#F59E0B" stroke-width="5"/>
+                    <path d="M24 22L32 10L40 22L32 28L24 22Z" fill="#60A5FA" stroke="#2563EB" stroke-width="2"/>
+                    <path d="M24 22H40" stroke="#93C5FD" stroke-width="1.5"/>
+                    <path d="M32 10V28" stroke="#EFF6FF" stroke-width="1.5"/>
+                    <circle cx="17" cy="14" r="2.2" fill="#FBBF24"/>
+                    <circle cx="47" cy="14" r="2.2" fill="#FBBF24"/>
+                    <circle cx="32" cy="4" r="2.2" fill="#F43F5E"/>
+                </svg>
+            </div>
+
+            <p id="uiHerNameBadge" class="inline-block bg-rose-100 text-rose-700 font-extrabold text-sm px-4 py-1 rounded-full mb-2">
+                يا أغلى الناس ❤️
+            </p>
+
+            <p id="uiProposalIntro" class="text-sm sm:text-base text-gray-700 font-bold mb-3 leading-relaxed">
+                بعد كل خطوة مشيناها سوا، اتأكدت إن مفيش مكان في الدنيا يطمني غير جنبك..
+            </p>
+
+            <h2 id="uiProposalQuestion" class="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-rose-600 via-pink-600 to-amber-500 mb-6 py-1">
+                تتجوزيني؟ 💍❤️
+            </h2>
+
+            <!-- أزرار الاختيار -->
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+                <button id="yesBtn" onclick="acceptProposal()"
+                    class="w-full sm:flex-1 py-4 px-6 bg-gradient-to-r from-rose-500 to-pink-600 text-white font-black text-xl rounded-2xl shadow-lg shadow-rose-300 hover:scale-105 active:scale-95 transition cursor-pointer">
+                    آه طبعاً ❤️
+                </button>
+
+                <button id="noBtn"
+                    class="w-full sm:flex-1 py-4 px-6 bg-gray-200 text-gray-700 font-bold text-xl rounded-2xl shadow transition-all duration-200 cursor-pointer">
+                    لأ 🙈
+                </button>
+            </div>
+
+            <p id="noTrickHint" class="text-xs sm:text-sm text-rose-600 font-extrabold mt-4 opacity-0 transition-opacity duration-300">
+                مفيش اختيار اسمه لأ أصلاً 😉❤️
+            </p>
+        </div>
+    </div>
+
+    <!-- كارت الاحتفال النهائي بعد الموافقة -->
+    <div id="celebrationCard" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 hidden w-[92%] max-w-md">
+        <div class="glass-light rounded-3xl p-4 sm:p-5 text-center border-2 border-amber-300 shadow-2xl">
+            <div class="w-24 h-28 mx-auto mb-2.5 rounded-2xl overflow-hidden border-4 border-amber-300 shadow-lg">
+                <img id="celebPhotoImg" alt="صورتنا" class="w-full h-full object-cover">
+            </div>
+            <h2 id="uiCelebTitle" class="text-2xl sm:text-3xl font-black text-rose-600 mb-1">
+                أحلى "آه" في حياتي كلها! 💍🥳
+            </h2>
+            <p id="uiCelebBody" class="text-sm sm:text-base text-gray-700 font-bold mb-3 leading-relaxed">
+                بحبك يا أغلى نعمة في عمري.. وعقبال العمر كله سوا ❤️✨
+            </p>
+            <div class="flex items-center justify-center gap-2.5 flex-wrap">
+                <span class="text-xs bg-rose-100 text-rose-700 font-bold px-3 py-1.5 rounded-full">
+                    📸 خدي سكرين شوت وابعتيهالي!
+                </span>
+                <button onclick="resetGame()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold px-3 py-1.5 rounded-full transition cursor-pointer">
+                    إعادة 🔄
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         نافذة تعديل الرسائل والصورة (Customization Modal)
+         ========================================================= -->
+    <div id="editorModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md">
+        <div class="glass-dark max-w-xl w-full max-h-[90vh] rounded-3xl flex flex-col text-white border border-amber-300/40 overflow-hidden">
+            <!-- رأس نافذة التعديل -->
+            <div class="p-4 sm:p-5 border-b border-white/15 flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg sm:text-xl font-black text-amber-300">⚙️ تخصيص الرسائل وصورتكم في الخريطة</h3>
+                    <p class="text-xs text-pink-200/80">ارفع صورتكم الأصلية وعدّل الرسايل وحمّل ملف HTML جاهز للإرسال</p>
+                </div>
+                <button onclick="closeEditorModal()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white font-bold cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <!-- محتوى حقول التعديل -->
+            <div class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-4 text-right">
+                <!-- قسم الصورة المعروضة في الخريطة -->
+                <div class="bg-white/5 border border-amber-300/30 rounded-2xl p-3.5 flex items-center gap-3.5">
+                    <img id="editorPhotoPreview" alt="معاينة الصورة" class="w-16 h-20 rounded-xl object-cover border-2 border-amber-300 shrink-0 bg-black/30">
+                    <div class="flex-1">
+                        <p class="text-xs font-extrabold text-amber-300 mb-1">🖼️ صورتكم في البراويز الذهبية داخل الخريطة</p>
+                        <p class="text-[11px] text-pink-100/80 mb-2">اختار صورتكم من الموبايل أو الكمبيوتر عشان تظهر في كل الخريطة وتتحفظ جوه الملف:</p>
+                        <label class="inline-block bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg cursor-pointer transition shadow">
+                            اختيار صورة من الجهاز 📸
+                            <input id="editPhotoInput" type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-pink-300 mb-1">اسمها أو لقب الدلع (يظهر في النهاية)</label>
+                        <input id="editHerName" type="text" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-pink-300 mb-1">عنوان شاشة البداية</label>
+                        <input id="editStartTitle" type="text" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-pink-300 mb-1">وصف شاشة البداية</label>
+                    <textarea id="editStartSubtitle" rows="2" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400"></textarea>
+                </div>
+
+                <div class="border-t border-white/10 pt-3">
+                    <p class="text-xs font-extrabold text-amber-300 mb-2.5">💌 رسائل الذكريات على طول الطريق (4 محطات):</p>
+                    <div class="space-y-2.5">
+                        <div>
+                            <label class="block text-[11px] text-pink-200 mb-1">المحطة الأولى (بداية الطريق)</label>
+                            <input id="editCp1" type="text" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-pink-200 mb-1">المحطة الثانية (وسط الطريق)</label>
+                            <input id="editCp2" type="text" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-pink-200 mb-1">المحطة الثالثة (منطقة المفاتيح الذهبية)</label>
+                            <input id="editCp3" type="text" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-pink-200 mb-1">المحطة الرابعة (قبل الوصول مباشرة)</label>
+                            <input id="editCp4" type="text" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t border-white/10 pt-3 space-y-2.5">
+                    <p class="text-xs font-extrabold text-amber-300">💍 رسائل النهاية وطلب الزواج:</p>
+                    <div>
+                        <label class="block text-[11px] text-pink-200 mb-1">المقدمة الرومانسية قبل السؤال</label>
+                        <input id="editProposalIntro" type="text" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-pink-200 mb-1">السؤال الرئيسي</label>
+                        <input id="editProposalQuestion" type="text" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-pink-200 mb-1">رسالة الاحتفال بعد ما تدوس "آه"</label>
+                        <input id="editCelebBody" type="text" class="w-full bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-400">
+                    </div>
+                </div>
+
+                <!-- خيار إخفاء زر التعديل قبل الإرسال -->
+                <div class="bg-white/5 border border-white/10 rounded-2xl p-3 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-bold text-white">إخفاء زرار التعديل أثناء اللعب</p>
+                        <p class="text-[11px] text-gray-300">فعّله قبل ما تحمل الملف عشان تبعتهولها جاهز</p>
+                    </div>
+                    <input id="editHideBtn" type="checkbox" class="w-5 h-5 accent-rose-500 cursor-pointer">
+                </div>
+
+                <div id="editorToast" class="hidden bg-emerald-500/20 border border-emerald-400 text-emerald-200 text-xs font-bold p-3 rounded-xl text-center"></div>
+            </div>
+
+            <!-- أزرار الحفظ والتصدير -->
+            <div class="p-4 border-t border-white/15 bg-black/25 flex flex-col sm:flex-row gap-2">
+                <button onclick="saveCustomizations()"
+                    class="flex-1 py-3 px-4 bg-gradient-to-r from-rose-500 to-pink-600 text-white font-black text-sm rounded-xl shadow hover:opacity-95 transition cursor-pointer">
+                    حفظ وتطبيق الآن ✅
+                </button>
+                <button onclick="downloadCustomizedHTML()"
+                    class="flex-1 py-3 px-4 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black text-sm rounded-xl shadow hover:opacity-95 transition cursor-pointer">
+                    تحميل ملف HTML جاهز 💾
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. توليد صورة افتراضية مطابقة لإطلالتكم + دعم رفع صورتكم الأصلية
+           ========================================================= */
+        // دالة ترسم بورتريه رومانسي مطابق لصورتكم (شعر كيرلي وهودي أبيض + شعر مموج وجاكيت زيتي مقلم)
+        function createDefaultCouplePortraitDataURL() {
+            const c = document.createElement('canvas');
+            c.width = 480;
+            c.height = 600;
+            const ctx = c.getContext('2d');
+
+            // خلفية دافئة متدرجة مع إضاءة بوكيه رومانسية
+            const bg = ctx.createLinearGradient(0, 0, 480, 600);
+            bg.addColorStop(0, '#3b154d');
+            bg.addColorStop(0.5, '#881337');
+            bg.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, 480, 600);
+
+            // دوائر إضاءة ناعمة في الخلفية
+            for (let i = 0; i < 18; i++) {
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.14)' : 'rgba(244, 114, 182, 0.16)';
+                ctx.beginPath();
+                ctx.arc((i * 73) % 480, (i * 97) % 520, 18 + (i % 4) * 10, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // --- رسم الشاب (على اليسار: هودي أبيض، جينز أزرق، شعر كيرلي، ذقن خفيفة) ---
+            // بنطلون جينز أزرق
+            ctx.fillStyle = '#60a5fa';
+            ctx.beginPath();
+            ctx.roundRect(105, 410, 125, 190, 18);
+            ctx.fill();
+
+            // هودي أبيض مريح
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.roundRect(88, 225, 155, 200, 34);
+            ctx.fill();
+
+            // تفاصيل قبعة الهودي ورباط الهودي
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(165, 232, 34, 0.1 * Math.PI, 0.9 * Math.PI);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(152, 264); ctx.lineTo(150, 305);
+            ctx.moveTo(178, 264); ctx.lineTo(180, 305);
+            ctx.stroke();
+
+            // الرقبة والوجه
+            ctx.fillStyle = '#d99b66';
+            ctx.fillRect(150, 195, 30, 36);
+            ctx.beginPath();
+            ctx.ellipse(166, 165, 34, 42, 0.08, 0, Math.PI * 2);
+            ctx.fill();
+
+            // شعر كيرلي كثيف من الأعلى
+            ctx.fillStyle = '#141218';
+            const curls = [
+                [140, 132, 16], [156, 122, 18], [174, 122, 18], [190, 132, 16],
+                [134, 146, 14], [196, 148, 14], [165, 116, 17], [148, 136, 15], [182, 136, 15]
+            ];
+            curls.forEach(([cx, cy, r]) => {
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // شارب وذقن خفيفة وابتسامة دافئة
+            ctx.strokeStyle = '#1e1b2e';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(170, 180, 12, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+            ctx.fillStyle = '#1e1b2e';
+            ctx.beginPath();
+            ctx.arc(170, 198, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // --- رسم الفتاة (على اليمين: شعر مموج داكن، جاكيت زيتي مقلم، بنطلون أسود) ---
+            // شعر مموج منسدل خلف الأكتاف
+            ctx.fillStyle = '#1c1117';
+            ctx.beginPath();
+            ctx.roundRect(232, 178, 118, 145, 45);
+            ctx.fill();
+
+            // بنطلون أسود واسع
+            ctx.fillStyle = '#111827';
+            ctx.beginPath();
+            ctx.roundRect(238, 405, 126, 195, 16);
+            ctx.fill();
+
+            // جاكيت زيتي مقلم أنيق
+            ctx.fillStyle = '#3f523a';
+            ctx.beginPath();
+            ctx.roundRect(228, 252, 142, 165, 28);
+            ctx.fill();
+
+            // خطوط مقلمة رفيعة على الجاكيت الزيتي
+            ctx.strokeStyle = 'rgba(220, 252, 231, 0.25)';
+            ctx.lineWidth = 2;
+            for (let sx = 244; sx <= 354; sx += 14) {
+                ctx.beginPath();
+                ctx.moveTo(sx, 258);
+                ctx.lineTo(sx, 412);
+                ctx.stroke();
+            }
+
+            // ذراع الشاب حول كتفها
+            ctx.fillStyle = '#f8fafc';
+            ctx.beginPath();
+            ctx.roundRect(218, 248, 125, 26, 13);
+            ctx.fill();
+            ctx.fillStyle = '#d99b66';
+            ctx.beginPath();
+            ctx.arc(342, 261, 13, 0, Math.PI * 2);
+            ctx.fill();
+
+            // وجه الفتاة
+            ctx.fillStyle = '#f3c69f';
+            ctx.beginPath();
+            ctx.ellipse(292, 212, 31, 38, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // شعر أمامي مقسوم بنعومة
+            ctx.fillStyle = '#1c1117';
+            ctx.beginPath();
+            ctx.arc(292, 198, 34, Math.PI, 0);
+            ctx.fill();
+
+            // إطار قلوب وكتابة رومانسية أسفل الصورة
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.fillRect(0, 535, 480, 65);
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 26px Cairo, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('أحلى ذكرى لينا ❤️✨', 240, 576);
+
+            return c.toDataURL('image/png');
+        }
+
+        let EMBEDDED_COUPLE_PHOTO = "";
+
+        const DEFAULT_CONFIG = {
+            herName: "يا أغلى الناس ❤️",
+            startTitle: "رحلة 3D لقلبك ✨",
+            startSubtitle: "اتحرك بشخصيتك في طريقنا المتعرج وسط البحيرة، شوف ذكرياتنا وصورتنا في الطريق واجمع مفاتيح القلب التلاتة عشان توصل لآخر الطريق.. مستنياك هناك! 💍",
+            cp1: "أول مرة اتكلمنا فيها حسيت إن الدنيا كلها ضحكتلي ❤️",
+            cp2: "وجودك في حياتي غير كل حاجة للأحلى.. بجد محظوظ بيكي 🥰",
+            cp3: "قدامك ٣ مفاتيح ذهبية في الطريق.. اجمعهم عشان نفتح بوابة المستقبل سوا! 🔑",
+            cp4: "كل خطوة بقربها منك بتأكد أكتر إنك نصي التاني وأحلى اختيار في عمري ❤️",
+            proposalIntro: "بعد كل خطوة مشيناها سوا، اتأكدت إن مفيش مكان في الدنيا يطمني غير جنبك..",
+            proposalQuestion: "تتجوزيني؟ 💍❤️",
+            celebBody: "بحبك يا أغلى نعمة في عمري.. وعقبال العمر كله سوا ❤️✨",
+            hideEditBtn: false
+        };
+
+        let gameConfig = { ...DEFAULT_CONFIG };
+        let currentPhotoSrc = "";
+        let photoPlaneMeshes = [];
+
+        function loadConfig() {
+            currentPhotoSrc = EMBEDDED_COUPLE_PHOTO || createDefaultCouplePortraitDataURL();
+            try {
+                const saved = localStorage.getItem('proposal_3d_config_v2');
+                if (saved) {
+                    gameConfig = { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+                }
+                const savedPhoto = localStorage.getItem('proposal_3d_photo_v2');
+                if (savedPhoto && !EMBEDDED_COUPLE_PHOTO) {
+                    currentPhotoSrc = savedPhoto;
+                }
+            } catch (e) {}
+        }
+
+        function applyConfigToUI() {
+            document.getElementById('uiStartTitle').textContent = gameConfig.startTitle;
+            document.getElementById('uiStartSubtitle').textContent = gameConfig.startSubtitle;
+            document.getElementById('uiHerNameBadge').textContent = gameConfig.herName;
+            document.getElementById('uiProposalIntro').textContent = gameConfig.proposalIntro;
+            document.getElementById('uiProposalQuestion').textContent = gameConfig.proposalQuestion;
+            document.getElementById('uiCelebBody').textContent = gameConfig.celebBody;
+
+            if (checkpointsData && checkpointsData.length >= 4) {
+                checkpointsData[0].text = gameConfig.cp1;
+                checkpointsData[1].text = gameConfig.cp2;
+                checkpointsData[2].text = gameConfig.cp3;
+                checkpointsData[3].text = gameConfig.cp4;
+            }
+
+            const startEdit = document.getElementById('startEditBtn');
+            const hudEdit = document.getElementById('hudEditBtn');
+            const quickBadge = document.getElementById('quickUploadBadge');
+            if (gameConfig.hideEditBtn) {
+                startEdit.classList.add('hidden');
+                hudEdit.classList.add('hidden');
+                if (quickBadge) quickBadge.classList.add('hidden');
+            } else {
+                startEdit.classList.remove('hidden');
+                hudEdit.classList.remove('hidden');
+                if (quickBadge) quickBadge.classList.remove('hidden');
+            }
+
+            if (currentPhotoSrc) {
+                document.getElementById('startPhotoPreview').src = currentPhotoSrc;
+                document.getElementById('celebPhotoImg').src = currentPhotoSrc;
+                update3DPhotoFrames(currentPhotoSrc);
+            }
+        }
+
+        function update3DPhotoFrames(src) {
+            if (!photoPlaneMeshes.length || !src) return;
+            const img = new Image();
+            img.onload = function () {
+                const tex = new THREE.Texture(img);
+                tex.needsUpdate = true;
+                photoPlaneMeshes.forEach(mesh => {
+                    mesh.material.map = tex;
+                    mesh.material.color.setHex(0xffffff);
+                    mesh.material.needsUpdate = true;
+                });
+            };
+            img.src = src;
+        }
+
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const tempImg = new Image();
+                tempImg.onload = function () {
+                    const c = document.createElement('canvas');
+                    const maxDim = 760;
+                    let w = tempImg.width;
+                    let h = tempImg.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    c.width = w;
+                    c.height = h;
+                    c.getContext('2d').drawImage(tempImg, 0, 0, w, h);
+                    currentPhotoSrc = c.toDataURL('image/jpeg', 0.85);
+
+                    document.getElementById('startPhotoPreview').src = currentPhotoSrc;
+                    document.getElementById('celebPhotoImg').src = currentPhotoSrc;
+                    const editorPrev = document.getElementById('editorPhotoPreview');
+                    if (editorPrev) editorPrev.src = currentPhotoSrc;
+
+                    update3DPhotoFrames(currentPhotoSrc);
+                    try {
+                        localStorage.setItem('proposal_3d_photo_v2', currentPhotoSrc);
+                    } catch (err) {}
+                };
+                tempImg.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function openEditorModal() {
+            document.getElementById('editHerName').value = gameConfig.herName;
+            document.getElementById('editStartTitle').value = gameConfig.startTitle;
+            document.getElementById('editStartSubtitle').value = gameConfig.startSubtitle;
+            document.getElementById('editCp1').value = gameConfig.cp1;
+            document.getElementById('editCp2').value = gameConfig.cp2;
+            document.getElementById('editCp3').value = gameConfig.cp3;
+            document.getElementById('editCp4').value = gameConfig.cp4;
+            document.getElementById('editProposalIntro').value = gameConfig.proposalIntro;
+            document.getElementById('editProposalQuestion').value = gameConfig.proposalQuestion;
+            document.getElementById('editCelebBody').value = gameConfig.celebBody;
+            document.getElementById('editHideBtn').checked = !!gameConfig.hideEditBtn;
+            document.getElementById('editorPhotoPreview').src = currentPhotoSrc;
+
+            document.getElementById('editorToast').classList.add('hidden');
+            const modal = document.getElementById('editorModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEditorModal() {
+            const modal = document.getElementById('editorModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function readEditorInputs() {
+            gameConfig = {
+                herName: document.getElementById('editHerName').value.trim() || DEFAULT_CONFIG.herName,
+                startTitle: document.getElementById('editStartTitle').value.trim() || DEFAULT_CONFIG.startTitle,
+                startSubtitle: document.getElementById('editStartSubtitle').value.trim() || DEFAULT_CONFIG.startSubtitle,
+                cp1: document.getElementById('editCp1').value.trim() || DEFAULT_CONFIG.cp1,
+                cp2: document.getElementById('editCp2').value.trim() || DEFAULT_CONFIG.cp2,
+                cp3: document.getElementById('editCp3').value.trim() || DEFAULT_CONFIG.cp3,
+                cp4: document.getElementById('editCp4').value.trim() || DEFAULT_CONFIG.cp4,
+                proposalIntro: document.getElementById('editProposalIntro').value.trim() || DEFAULT_CONFIG.proposalIntro,
+                proposalQuestion: document.getElementById('editProposalQuestion').value.trim() || DEFAULT_CONFIG.proposalQuestion,
+                celebBody: document.getElementById('editCelebBody').value.trim() || DEFAULT_CONFIG.celebBody,
+                hideEditBtn: document.getElementById('editHideBtn').checked
+            };
+        }
+
+        function showEditorNotice(msg) {
+            const box = document.getElementById('editorToast');
+            box.textContent = msg;
+            box.classList.remove('hidden');
+        }
+
+        function saveCustomizations() {
+            readEditorInputs();
+            try {
+                localStorage.setItem('proposal_3d_config_v2', JSON.stringify(gameConfig));
+                if (currentPhotoSrc && currentPhotoSrc.length < 2500000) {
+                    localStorage.setItem('proposal_3d_photo_v2', currentPhotoSrc);
+                }
+            } catch (e) {}
+            applyConfigToUI();
+            showEditorNotice('تم حفظ وتطبيق كل رسائلك وصورتكم بنجاح! ✅');
+            setTimeout(closeEditorModal, 900);
+        }
+
+        function downloadCustomizedHTML() {
+            readEditorInputs();
+            applyConfigToUI();
+            closeEditorModal();
+
+            let htmlSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const configReplacement = 'const DEFAULT_CONFIG = ' + JSON.stringify(gameConfig, null, 4) + ';';
+            htmlSource = htmlSource.replace(/const DEFAULT_CONFIG = \{[\s\S]*?\};/, configReplacement);
+            htmlSource = htmlSource.replace(/let EMBEDDED_COUPLE_PHOTO = "[\s\S]*?";/, `let EMBEDDED_COUPLE_PHOTO = ${JSON.stringify(currentPhotoSrc)};`);
+
+            const blob = new Blob([htmlSource], { type: 'text/html;charset=utf-8' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'index.html';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            openEditorModal();
+            showEditorNotice('تم تحميل ملف index.html مدمج فيه رسائلك وصورتكم! ارفعه على جوجل/Netlify وابعتلها اللينك 🎉');
+        }
+
+        /* =========================================================
+           2. نظام المؤثرات الصوتية والموسيقى (Web Audio API)
+           ========================================================= */
+        let audioCtx = null;
+        let soundMuted = false;
+        let musicTimer = null;
+        let noteIdx = 0;
+
+        const romanticScale = [261.63, 329.63, 392.00, 493.88, 220.00, 261.63, 329.63, 392.00, 174.61, 220.00, 261.63, 349.23, 196.00, 246.94, 293.66, 392.00];
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function startMusic() {
+            if (musicTimer) clearInterval(musicTimer);
+            musicTimer = setInterval(() => {
+                if (soundMuted || !audioCtx || audioCtx.state !== 'running') return;
+                const freq = romanticScale[noteIdx % romanticScale.length];
+                noteIdx++;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+                gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.04, audioCtx.currentTime + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + 0.65);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.68);
+            }, 540);
+        }
+
+        function toggleSound() {
+            soundMuted = !soundMuted;
+            document.getElementById('soundToggleBtn').textContent = soundMuted ? '🔇' : '🔊';
+            if (!soundMuted) {
+                initAudio();
+                playTone(587.33, 0.12, 'sine', 0.12);
+            }
+        }
+
+        function playTone(freq, dur = 0.15, type = 'sine', vol = 0.12) {
+            if (soundMuted) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.25, audioCtx.currentTime + dur);
+
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + dur + 0.02);
+            } catch (e) {}
+        }
+
+        function playFanfare() {
+            [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((n, i) => {
+                setTimeout(() => playTone(n, 0.25, 'triangle', 0.15), i * 110);
+            });
+        }
+
+        /* =========================================================
+           3. بناء العالم ثلاثي الأبعاد المنحني (Curved 3D World)
+           ========================================================= */
+        let scene, camera, renderer;
+        let heroGroup, heroLeftLeg, heroRightLeg, heroLeftArm, heroRightArm, ringBoxMesh;
+        let brideGroup, gateLeftDoor, gateRightDoor;
+        let heartMeshes = [];
+        let keyMeshes = [];
+        let checkpointMeshes = [];
+        let platformBoxes = [];
+        let particleSystems = [];
+
+        const PATH_END_Z = -265;
+        const GATE_Z = -222;
+        const PATH_HALF_WIDTH = 4.6;
+
+        // دالة حساب انحناء الطريق (مسار متعرج S-Curve ناعم يدور بك وسط البحيرة)
+        function getPathCenterX(z) {
+            if (z >= -6) return 0;
+            const fadeStart = Math.min(1, Math.max(0, (-z - 6) / 18));
+            const fadeEnd = Math.min(1, Math.max(0, (z - (PATH_END_Z - 5)) / 24));
+            const envelope = fadeStart * fadeEnd;
+            return (Math.sin(z * 0.036) * 14.5 + Math.sin(z * 0.016) * 7.5) * envelope;
+        }
+
+        function getPathTangentAngle(z) {
+            const dz = 0.5;
+            const dx = getPathCenterX(z - dz) - getPathCenterX(z + dz);
+            return Math.atan2(dx, -dz * 2);
+        }
+
+        let gameState = 'START';
+        let heartsCount = 0;
+        let keysCount = 0;
+        let gateOpen = false;
+        let gateOpenProgress = 0;
+        let proposalShown = false;
+        let cardTimer = null;
+
+        const heroState = {
+            x: 0,
+            y: 0,
+            z: 0,
+            vy: 0,
+            speed: 0.135,
+            jumpForce: 0.27,
+            onGround: true,
+            rotY: Math.PI,
+            walkPhase: 0,
+            kneeling: false
+        };
+
+        const ctrl = { moveX: 0, moveZ: 0 };
+        const keysPressed = {};
+
+        let checkpointsData = [
+            { z: -34, title: "المحطة الأولى ✨", text: DEFAULT_CONFIG.cp1, triggered: false },
+            { z: -86, title: "أحلى صدفة 💕", text: DEFAULT_CONFIG.cp2, triggered: false },
+            { z: -130, title: "مفاتيح القلب 🔑", text: DEFAULT_CONFIG.cp3, triggered: false },
+            { z: -206, title: "قربنا نوصل ✨", text: DEFAULT_CONFIG.cp4, triggered: false }
+        ];
+
+        function init3DScene() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x230d38);
+            scene.fog = new THREE.FogExp2(0x230d38, 0.011);
+
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 400);
+            camera.position.set(0, 5.5, 9.5);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            const hemiLight = new THREE.HemisphereLight(0xffb6c1, 0x2e1042, 0.95);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffe4b5, 1.15);
+            dirLight.position.set(25, 45, 20);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 1;
+            dirLight.shadow.camera.far = 350;
+            const d = 45;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            const heroGlow = new THREE.PointLight(0xff69b4, 0.9, 18);
+            heroGlow.position.set(0, 3, 0);
+            scene.add(heroGlow);
+            heroState.pointLight = heroGlow;
+
+            buildEnvironment();
+            buildHeroCharacter();
+            buildBrideAndGazebo();
+            buildCollectiblesAndGate();
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function createHeartGeometry(scale = 0.035) {
+            const shape = new THREE.Shape();
+            const x = 0, y = 0;
+            shape.moveTo(x, y + 5);
+            shape.bezierCurveTo(x, y + 5, x - 5, y, x - 12, y);
+            shape.bezierCurveTo(x - 22, y, x - 22, y + 14, x - 22, y + 14);
+            shape.bezierCurveTo(x - 22, y + 22, x - 12, y + 30, x, y + 38);
+            shape.bezierCurveTo(x + 12, y + 30, x + 22, y + 22, x + 22, y + 14);
+            shape.bezierCurveTo(x + 22, y + 14, x + 22, y, x + 12, y);
+            shape.bezierCurveTo(x + 5, y, x, y + 5, x, y + 5);
+
+            const extrudeSettings = {
+                depth: 6,
+                bevelEnabled: true,
+                bevelSegments: 3,
+                steps: 1,
+                bevelSize: 2,
+                bevelThickness: 2
+            };
+            const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+            geom.center();
+            geom.rotateZ(Math.PI);
+            geom.scale(scale, scale, scale);
+            return geom;
+        }
+
+        function buildEnvironment() {
+            // نجوم السماء ثلاثية الأبعاد
+            const starGeom = new THREE.BufferGeometry();
+            const starVertices = [];
+            for (let i = 0; i < 750; i++) {
+                starVertices.push(
+                    (Math.random() - 0.5) * 320,
+                    Math.random() * 85 + 12,
+                    -Math.random() * 360 + 40
+                );
+            }
+            starGeom.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+            const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.45 });
+            scene.add(new THREE.Points(starGeom, starMat));
+
+            // قمر رومانسي متوهج في الأفق
+            const moonGeom = new THREE.SphereGeometry(13, 24, 24);
+            const moonMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const moon = new THREE.Mesh(moonGeom, moonMat);
+            moon.position.set(18, 44, -325);
+            scene.add(moon);
+
+            // بحيرة متلألئة تحيط بالممر المتعرج
+            const waterGeom = new THREE.PlaneGeometry(440, 480);
+            const waterMat = new THREE.MeshStandardMaterial({
+                color: 0x1e1b4b,
+                roughness: 0.22,
+                metalness: 0.72
+            });
+            const water = new THREE.Mesh(waterGeom, waterMat);
+            water.rotation.x = -Math.PI / 2;
+            water.position.set(0, -0.45, -145);
+            scene.add(water);
+
+            // بناء الممشى المنحني المتعرج (Curved Boardwalk)
+            const pathMat = new THREE.MeshStandardMaterial({ color: 0x3b185f, roughness: 0.75 });
+            const carpetMat = new THREE.MeshStandardMaterial({
+                color: 0xf43f5e,
+                emissive: 0x881337,
+                emissiveIntensity: 0.35,
+                roughness: 0.55
+            });
+            const borderMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.65, roughness: 0.25 });
+
+            const segStep = 1.6;
+            for (let z = 4; z >= PATH_END_Z - 2; z -= segStep) {
+                const cx = getPathCenterX(z);
+                const nextCx = getPathCenterX(z - segStep);
+                const midX = (cx + nextCx) * 0.5;
+                const midZ = z - segStep * 0.5;
+                const dx = nextCx - cx;
+                const dz = -segStep;
+                const segLen = Math.hypot(dx, dz) + 0.35;
+                const angle = Math.atan2(dx, dz);
+
+                const deck = new THREE.Mesh(new THREE.BoxGeometry(PATH_HALF_WIDTH * 2.1, 0.75, segLen), pathMat);
+                deck.position.set(midX, -0.38, midZ);
+                deck.rotation.y = angle;
+                deck.receiveShadow = true;
+                scene.add(deck);
+
+                const carpet = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.08, segLen), carpetMat);
+                carpet.position.set(midX, 0.02, midZ);
+                carpet.rotation.y = angle;
+                carpet.receiveShadow = true;
+                scene.add(carpet);
+
+                [-1.75, 1.75].forEach(offset => {
+                    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, segLen), borderMat);
+                    edge.position.set(
+                        midX + Math.cos(angle) * offset,
+                        0.05,
+                        midZ - Math.sin(angle) * offset
+                    );
+                    edge.rotation.y = angle;
+                    scene.add(edge);
+                });
+            }
+
+            // أشجار كرز وردية وفوانيس إنارة تتبع انحناء الطريق
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x451a2b });
+            const blossomMat1 = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.7 });
+            const blossomMat2 = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.7 });
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e });
+            const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+            for (let z = -10; z >= PATH_END_Z + 12; z -= 15) {
+                const cx = getPathCenterX(z);
+                [-4.1, 4.1].forEach((sideX, idx) => {
+                    const tree = new THREE.Group();
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 2.6, 8), trunkMat);
+                    trunk.position.y = 1.3;
+                    trunk.castShadow = true;
+                    tree.add(trunk);
+
+                    const crown = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(1.75, 1),
+                        idx % 2 === 0 ? blossomMat1 : blossomMat2
+                    );
+                    crown.position.y = 3.2;
+                    crown.castShadow = true;
+                    tree.add(crown);
+
+                    tree.position.set(cx + sideX, 0, z);
+                    scene.add(tree);
+
+                    const lampZ = z - 7.5;
+                    const lampCx = getPathCenterX(lampZ);
+                    const lamp = new THREE.Group();
+                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 3.2, 8), poleMat);
+                    pole.position.y = 1.6;
+                    lamp.add(pole);
+
+                    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), bulbMat);
+                    bulb.position.y = 3.3;
+                    lamp.add(bulb);
+
+                    lamp.position.set(lampCx + sideX * 0.68, 0, lampZ);
+                    scene.add(lamp);
+                });
+            }
+
+            // براويز ذهبية كبيرة تعرض صورتكم في أهم مناطق الخريطة المنحنية!
+            photoPlaneMeshes = [];
+            const photoSpots = [
+                { z: -24, side: 1 },
+                { z: -64, side: -1 },
+                { z: -112, side: 1 },
+                { z: -182, side: -1 },
+                { z: -245, side: 1 }
+            ];
+
+            const frameGoldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.75, roughness: 0.2 });
+            const standMat = new THREE.MeshStandardMaterial({ color: 0x3b185f, roughness: 0.5 });
+
+            photoSpots.forEach(spot => {
+                const cx = getPathCenterX(spot.z);
+                const billboard = new THREE.Group();
+
+                const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 4.6, 10), standMat);
+                postL.position.set(-1.55, 2.3, 0);
+                const postR = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 4.6, 10), standMat);
+                postR.position.set(1.55, 2.3, 0);
+                billboard.add(postL, postR);
+
+                const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.2, 0.22), frameGoldMat);
+                outerFrame.position.set(0, 3.1, 0);
+                billboard.add(outerFrame);
+
+                const photoMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+                const photoPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.8), photoMat);
+                photoPlane.position.set(0, 3.1, 0.13);
+                billboard.add(photoPlane);
+                photoPlaneMeshes.push(photoPlane);
+
+                const crownHeart = new THREE.Mesh(
+                    createHeartGeometry(0.02),
+                    new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.5 })
+                );
+                crownHeart.position.set(0, 5.55, 0);
+                billboard.add(crownHeart);
+
+                billboard.position.set(cx + spot.side * 3.35, 0, spot.z);
+                billboard.rotation.y = spot.side === -1 ? 0.42 : -0.42;
+                scene.add(billboard);
+            });
+        }
+
+        function buildHeroCharacter() {
+            heroGroup = new THREE.Group();
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xd99b66, roughness: 0.6 });
+            const hoodieMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+            const jeansMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.75 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x141218, roughness: 0.9 });
+
+            // الجذع (هودي أبيض أنيق مطابق لإطلالتك)
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.96, 0.45), hoodieMat);
+            torso.position.y = 1.35;
+            torso.castShadow = true;
+            heroGroup.add(torso);
+
+            // قبعة الهودي خلف الرقبة
+            const hood = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.11, 8, 16), hoodieMat);
+            hood.rotation.x = Math.PI * 0.42;
+            hood.position.set(0, 1.82, -0.06);
+            heroGroup.add(hood);
+
+            // الرأس
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), skinMat);
+            head.position.y = 2.15;
+            head.castShadow = true;
+            heroGroup.add(head);
+
+            // شعر كيرلي كثيف من الأعلى
+            const curlyHairGroup = new THREE.Group();
+            const curlPositions = [
+                [0, 2.52, 0.05, 0.22], [-0.18, 2.48, 0.12, 0.19], [0.18, 2.48, 0.12, 0.19],
+                [-0.26, 2.40, -0.02, 0.18], [0.26, 2.40, -0.02, 0.18], [0, 2.47, -0.18, 0.21],
+                [-0.16, 2.42, -0.22, 0.18], [0.16, 2.42, -0.22, 0.18], [0, 2.46, 0.24, 0.18],
+                [-0.12, 2.54, -0.08, 0.19], [0.12, 2.54, -0.08, 0.19], [-0.22, 2.34, 0.18, 0.15],
+                [0.22, 2.34, 0.18, 0.15], [0, 2.34, -0.32, 0.17]
+            ];
+            curlPositions.forEach(([cx, cy, cz, r]) => {
+                const curl = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), hairMat);
+                curl.position.set(cx, cy, cz);
+                curlyHairGroup.add(curl);
+            });
+            heroGroup.add(curlyHairGroup);
+
+            // العيون والذقن الخفيفة
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
+            leftEye.position.set(-0.13, 2.16, 0.35);
+            const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
+            rightEye.position.set(0.13, 2.16, 0.35);
+            const goatee = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), hairMat);
+            goatee.position.set(0, 1.91, 0.33);
+            heroGroup.add(leftEye, rightEye, goatee);
+
+            // الأرجل (جينز أزرق)
+            const legGeom = new THREE.BoxGeometry(0.27, 0.85, 0.29);
+            heroLeftLeg = new THREE.Mesh(legGeom, jeansMat);
+            heroLeftLeg.position.set(-0.2, 0.45, 0);
+            heroLeftLeg.castShadow = true;
+
+            heroRightLeg = new THREE.Mesh(legGeom, jeansMat);
+            heroRightLeg.position.set(0.2, 0.45, 0);
+            heroRightLeg.castShadow = true;
+
+            heroGroup.add(heroLeftLeg, heroRightLeg);
+
+            // الأذرع
+            const armGeom = new THREE.BoxGeometry(0.23, 0.78, 0.23);
+            heroLeftArm = new THREE.Mesh(armGeom, hoodieMat);
+            heroLeftArm.position.set(-0.53, 1.35, 0);
+
+            heroRightArm = new THREE.Mesh(armGeom, hoodieMat);
+            heroRightArm.position.set(0.53, 1.35, 0);
+
+            heroGroup.add(heroLeftArm, heroRightArm);
+
+            // علبة الخاتم المتوهجة (تظهر عند الركوع)
+            ringBoxMesh = new THREE.Group();
+            const boxBase = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 0.18, 0.32),
+                new THREE.MeshStandardMaterial({ color: 0xbe123c })
+            );
+            const diamond = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.12, 0),
+                new THREE.MeshBasicMaterial({ color: 0x93c5fd })
+            );
+            diamond.position.y = 0.18;
+            ringBoxMesh.add(boxBase, diamond);
+            ringBoxMesh.position.set(0, 1.15, 0.85);
+            ringBoxMesh.visible = false;
+            heroGroup.add(ringBoxMesh);
+
+            heroGroup.rotation.y = Math.PI;
+            scene.add(heroGroup);
+        }
+
+        function buildBrideAndGazebo() {
+            const endCenterX = getPathCenterX(PATH_END_Z);
+            const gazeboGroup = new THREE.Group();
+            gazeboGroup.position.set(endCenterX, 0, PATH_END_Z);
+
+            // منصة دائرية مرتفعة في نهاية الطريق المنحني
+            const dais = new THREE.Mesh(
+                new THREE.CylinderGeometry(4.8, 5.1, 0.25, 28),
+                new THREE.MeshStandardMaterial({ color: 0xfff1f2, roughness: 0.4 })
+            );
+            dais.position.y = 0.12;
+            dais.receiveShadow = true;
+            gazeboGroup.add(dais);
+
+            // قوس الزهور الكبير
+            const archGeom = new THREE.TorusGeometry(3.3, 0.22, 12, 32, Math.PI);
+            const archMat = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, emissive: 0xf472b6, emissiveIntensity: 0.25 });
+            const arch = new THREE.Mesh(archGeom, archMat);
+            arch.position.set(0, 2.5, -1.2);
+            gazeboGroup.add(arch);
+
+            const pillarGeom = new THREE.CylinderGeometry(0.2, 0.24, 2.6, 12);
+            const p1 = new THREE.Mesh(pillarGeom, archMat);
+            p1.position.set(-3.3, 1.3, -1.2);
+            const p2 = new THREE.Mesh(pillarGeom, archMat);
+            p2.position.set(3.3, 1.3, -1.2);
+            gazeboGroup.add(p1, p2);
+
+            const topHeart = new THREE.Mesh(
+                createHeartGeometry(0.045),
+                new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.5 })
+            );
+            topHeart.position.set(0, 6.5, -1.2);
+            gazeboGroup.add(topHeart);
+
+            // شخصية العروسة واقفة مستنياك تحت القوس بإطلالة أنيقة مطابقة للصورة
+            brideGroup = new THREE.Group();
+            brideGroup.position.set(0, 0.25, -0.3);
+
+            const jacketMat = new THREE.MeshStandardMaterial({ color: 0x3f523a, roughness: 0.55 });
+            const trousersMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf3c69f, roughness: 0.6 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x1c1117, roughness: 0.7 });
+
+            // البنطلون الأسود الواسع
+            const bLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 0.85, 16), trousersMat);
+            bLegs.position.y = 0.42;
+            bLegs.castShadow = true;
+            brideGroup.add(bLegs);
+
+            // الجاكيت الزيتي الأنيق
+            const bTorso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.38), jacketMat);
+            bTorso.position.y = 1.18;
+            bTorso.castShadow = true;
+            brideGroup.add(bTorso);
+
+            // الرأس والشعر المموج المنسدل
+            const bHead = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), skinMat);
+            bHead.position.y = 1.84;
+            brideGroup.add(bHead);
+
+            const bHairTop = new THREE.Mesh(new THREE.SphereGeometry(0.39, 16, 16), hairMat);
+            bHairTop.position.set(0, 1.9, -0.06);
+            const bHairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.98, 14), hairMat);
+            bHairBack.position.set(0, 1.46, -0.14);
+            brideGroup.add(bHairTop, bHairBack);
+
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+            const bEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat);
+            bEyeL.position.set(-0.12, 1.85, 0.32);
+            const bEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat);
+            bEyeR.position.set(0.12, 1.85, 0.32);
+            brideGroup.add(bEyeL, bEyeR);
+
+            gazeboGroup.add(brideGroup);
+            scene.add(gazeboGroup);
+        }
+
+        function buildCollectiblesAndGate() {
+            heartMeshes.forEach(m => scene.remove(m));
+            keyMeshes.forEach(m => scene.remove(m));
+            checkpointMeshes.forEach(m => scene.remove(m));
+            platformBoxes.forEach(p => scene.remove(p.mesh));
+
+            heartMeshes = [];
+            keyMeshes = [];
+            checkpointMeshes = [];
+            platformBoxes = [];
+
+            const heartGeom = createHeartGeometry(0.025);
+            const heartMat = new THREE.MeshStandardMaterial({
+                color: 0xf43f5e,
+                emissive: 0xbe123c,
+                emissiveIntensity: 0.45,
+                roughness: 0.2
+            });
+
+            for (let i = 0; i < 24; i++) {
+                const zPos = -14 - i * 9.8;
+                if (Math.abs(zPos - GATE_Z) < 4) continue;
+                const cx = getPathCenterX(zPos);
+                const xPos = cx + Math.sin(i * 0.9) * 2.0;
+                const hMesh = new THREE.Mesh(heartGeom, heartMat);
+                hMesh.position.set(xPos, 1.3, zPos);
+                hMesh.userData = { collected: false, baseY: 1.3, phase: i };
+                scene.add(hMesh);
+                heartMeshes.push(hMesh);
+            }
+
+            const cpMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.4 });
+            checkpointsData.forEach((cp) => {
+                cp.triggered = false;
+                const cx = getPathCenterX(cp.z);
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.09, 10, 28, Math.PI), cpMat);
+                ring.position.set(cx, 0.2, cp.z);
+                ring.rotation.y = getPathTangentAngle(cp.z);
+                scene.add(ring);
+                checkpointMeshes.push(ring);
+            });
+
+            const platMat = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, roughness: 0.4 });
+            const keyConfigs = [
+                { offsetX: -2.2, y: 1.3, z: -142, label: "مفتاح الضحكة" },
+                { offsetX: 2.2,  y: 1.5, z: -170, label: "مفتاح الأمان" },
+                { offsetX: 0,    y: 1.6, z: -198, label: "مفتاح العمر كله" }
+            ];
+
+            keyConfigs.forEach((kc) => {
+                const worldX = getPathCenterX(kc.z) + kc.offsetX;
+                const plat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.35, 2.4), platMat);
+                plat.position.set(worldX, kc.y - 0.2, kc.z);
+                plat.receiveShadow = true;
+                scene.add(plat);
+                platformBoxes.push({ mesh: plat, x: worldX, y: kc.y, z: kc.z, w: 2.4, d: 2.4 });
+
+                const keyGroup = new THREE.Group();
+                const keyMat = new THREE.MeshStandardMaterial({
+                    color: 0xfbbf24,
+                    emissive: 0xf59e0b,
+                    emissiveIntensity: 0.6,
+                    metalness: 0.8,
+                    roughness: 0.2
+                });
+                const bow = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 10, 20), keyMat);
+                bow.position.y = 0.35;
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.65, 8), keyMat);
+                shaft.position.y = -0.15;
+                const bit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.08), keyMat);
+                bit.position.set(0.12, -0.35, 0);
+
+                keyGroup.add(bow, shaft, bit);
+                keyGroup.position.set(worldX, kc.y + 1.1, kc.z);
+                keyGroup.userData = { collected: false, label: kc.label, baseY: kc.y + 1.1 };
+                scene.add(keyGroup);
+                keyMeshes.push(keyGroup);
+            });
+
+            if (gateLeftDoor) scene.remove(gateLeftDoor);
+            if (gateRightDoor) scene.remove(gateRightDoor);
+
+            const gateCx = getPathCenterX(GATE_Z);
+            const gateFrameMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 });
+            const post1 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 4.5, 12), gateFrameMat);
+            post1.position.set(gateCx - 2.3, 2.25, GATE_Z);
+            const post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 4.5, 12), gateFrameMat);
+            post2.position.set(gateCx + 2.3, 2.25, GATE_Z);
+            scene.add(post1, post2);
+
+            gateLeftDoor = new THREE.Mesh(
+                new THREE.BoxGeometry(2.1, 3.6, 0.18),
+                new THREE.MeshStandardMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.65 })
+            );
+            gateLeftDoor.position.set(gateCx - 1.1, 1.8, GATE_Z);
+            gateLeftDoor.userData.baseX = gateCx - 1.1;
+
+            gateRightDoor = new THREE.Mesh(
+                new THREE.BoxGeometry(2.1, 3.6, 0.18),
+                new THREE.MeshStandardMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.65 })
+            );
+            gateRightDoor.position.set(gateCx + 1.1, 1.8, GATE_Z);
+            gateRightDoor.userData.baseX = gateCx + 1.1;
+
+            scene.add(gateLeftDoor, gateRightDoor);
+        }
+
+        /* =========================================================
+           4. التحكم بالكيبورد وعصا اللمس الافتراضية للموبايل
+           ========================================================= */
+        window.addEventListener('keydown', (e) => {
+            keysPressed[e.code] = true;
+            if (e.code === 'Space') triggerHeroJump();
+        });
+        window.addEventListener('keyup', (e) => {
+            keysPressed[e.code] = false;
+        });
+
+        const joyZone = document.getElementById('joystickZone');
+        const joyKnob = document.getElementById('joystickKnob');
+        let joyActive = false;
+        let joyTouchId = null;
+
+        function handleJoystickMove(clientX, clientY) {
+            const rect = joyZone.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const maxDist = 42;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > maxDist) {
+                dx = (dx / dist) * maxDist;
+                dy = (dy / dist) * maxDist;
+            }
+
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            ctrl.moveX = dx / maxDist;
+            ctrl.moveZ = dy / maxDist;
+        }
+
+        function resetJoystick() {
+            joyActive = false;
+            joyTouchId = null;
+            joyKnob.style.transform = `translate(0px, 0px)`;
+            ctrl.moveX = 0;
+            ctrl.moveZ = 0;
+        }
+
+        joyZone.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const t = e.changedTouches[0];
+            joyActive = true;
+            joyTouchId = t.identifier;
+            handleJoystickMove(t.clientX, t.clientY);
+        }, { passive: false });
+
+        joyZone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!joyActive) return;
+            for (let i = 0; i < e.changedTouches.length; i++) {
+                if (e.changedTouches[i].identifier === joyTouchId) {
+                    handleJoystickMove(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+                }
+            }
+        }, { passive: false });
+
+        joyZone.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            resetJoystick();
+        }, { passive: false });
+
+        document.getElementById('mobileJumpBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            triggerHeroJump();
+        }, { passive: false });
+
+        document.getElementById('mobileJumpBtn').addEventListener('mousedown', () => {
+            triggerHeroJump();
+        });
+
+        function triggerHeroJump() {
+            if (gameState !== 'PLAYING') return;
+            if (heroState.onGround) {
+                heroState.vy = heroState.jumpForce;
+                heroState.onGround = false;
+                playTone(340, 0.14, 'triangle', 0.1);
+            }
+        }
+
+        /* =========================================================
+           5. عرض رسائل الذكريات والتحديثات
+           ========================================================= */
+        function showFloatingMemory(title, body, duration = 4500) {
+            const card = document.getElementById('memoryCard');
+            document.getElementById('memoryCardTitle').textContent = title;
+            document.getElementById('memoryCardBody').textContent = body;
+
+            card.classList.remove('opacity-0', '-translate-y-6');
+            card.classList.add('opacity-100', 'translate-y-0');
+
+            if (cardTimer) clearTimeout(cardTimer);
+            cardTimer = setTimeout(() => {
+                card.classList.remove('opacity-100', 'translate-y-0');
+                card.classList.add('opacity-0', '-translate-y-6');
+            }, duration);
+        }
+
+        function spawn3DBurst(pos, colorHex, count = 24) {
+            const geom = new THREE.BufferGeometry();
+            const positions = [];
+            const velocities = [];
+
+            for (let i = 0; i < count; i++) {
+                positions.push(pos.x, pos.y, pos.z);
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                const spd = Math.random() * 0.18 + 0.06;
+                velocities.push(
+                    Math.sin(phi) * Math.cos(theta) * spd,
+                    Math.abs(Math.cos(phi)) * spd + 0.06,
+                    Math.sin(phi) * Math.sin(theta) * spd
+                );
+            }
+
+            geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({ color: colorHex, size: 0.28, transparent: true, opacity: 1 });
+            const pts = new THREE.Points(geom, mat);
+            scene.add(pts);
+            particleSystems.push({ mesh: pts, velocities, life: 1.0 });
+        }
+
+        /* =========================================================
+           6. حلقة التحديث والحركة ثلاثية الأبعاد (Animation Loop)
+           ========================================================= */
+        let clockTick = 0;
+
+        function updateWorld() {
+            clockTick += 0.016;
+
+            heartMeshes.forEach(h => {
+                if (!h.userData.collected) {
+                    h.rotation.y += 0.035;
+                    h.position.y = h.userData.baseY + Math.sin(clockTick * 3 + h.userData.phase) * 0.16;
+                }
+            });
+
+            keyMeshes.forEach(k => {
+                if (!k.userData.collected) {
+                    k.rotation.y += 0.045;
+                    k.position.y = k.userData.baseY + Math.sin(clockTick * 3.5) * 0.18;
+                }
+            });
+
+            if (gateOpen && gateOpenProgress < 1) {
+                gateOpenProgress = Math.min(1, gateOpenProgress + 0.025);
+                gateLeftDoor.position.x = gateLeftDoor.userData.baseX - gateOpenProgress * 1.4;
+                gateRightDoor.position.x = gateRightDoor.userData.baseX + gateOpenProgress * 1.4;
+                gateLeftDoor.material.opacity = 0.65 * (1 - gateOpenProgress);
+                gateRightDoor.material.opacity = 0.65 * (1 - gateOpenProgress);
+            }
+
+            if (gameState === 'PLAYING') {
+                let inputX = ctrl.moveX;
+                let inputZ = ctrl.moveZ;
+
+                if (keysPressed['ArrowLeft'] || keysPressed['KeyA']) inputX = -1;
+                if (keysPressed['ArrowRight'] || keysPressed['KeyD']) inputX = 1;
+                if (keysPressed['ArrowUp'] || keysPressed['KeyW']) inputZ = -1;
+                if (keysPressed['ArrowDown'] || keysPressed['KeyS']) inputZ = 1;
+
+                const mag = Math.hypot(inputX, inputZ);
+                if (mag > 0.12) {
+                    const normX = inputX / Math.max(1, mag);
+                    const normZ = inputZ / Math.max(1, mag);
+
+                    const prevCenterX = getPathCenterX(heroState.z);
+                    heroState.x += normX * heroState.speed;
+                    heroState.z += normZ * heroState.speed;
+                    const newCenterX = getPathCenterX(heroState.z);
+                    heroState.x += (newCenterX - prevCenterX) * 0.72;
+
+                    const visualDx = normX * heroState.speed + (newCenterX - prevCenterX) * 0.72;
+                    const visualDz = normZ * heroState.speed;
+                    heroState.rotY = Math.atan2(visualDx, visualDz);
+
+                    if (heroState.onGround) {
+                        heroState.walkPhase += 0.24;
+                    }
+                } else {
+                    heroState.walkPhase = 0;
+                }
+
+                const pathCenter = getPathCenterX(heroState.z);
+                heroState.x = Math.max(pathCenter - PATH_HALF_WIDTH, Math.min(pathCenter + PATH_HALF_WIDTH, heroState.x));
+                heroState.z = Math.min(4, heroState.z);
+
+                if (!gateOpen && heroState.z < GATE_Z + 0.8) {
+                    heroState.z = GATE_Z + 0.8;
+                    if (Math.floor(clockTick * 60) % 100 === 0) {
+                        showFloatingMemory('البوابة مقفولة 🔒', `اجمع المفاتيح الذهبية التلاتة عشان تفتح البوابة! (فاضلك ${3 - keysCount}) 🔑`, 3000);
+                    }
+                }
+
+                // الجاذبية والقفز والتصادم مع المنصات
+                const prevY = heroState.y;
+                heroState.vy -= 0.014;
+                heroState.y += heroState.vy;
+                heroState.onGround = false;
+
+                if (heroState.vy <= 0) {
+                    for (const p of platformBoxes) {
+                        if (
+                            Math.abs(heroState.x - p.x) < p.w / 2 + 0.35 &&
+                            Math.abs(heroState.z - p.z) < p.d / 2 + 0.35 &&
+                            prevY >= p.y - 0.1 &&
+                            heroState.y <= p.y
+                        ) {
+                            heroState.y = p.y;
+                            heroState.vy = 0;
+                            heroState.onGround = true;
+                        }
+                    }
+                }
+
+                if (heroState.y <= 0) {
+                    heroState.y = 0;
+                    heroState.vy = 0;
+                    heroState.onGround = true;
+                }
+
+                const swing = Math.sin(heroState.walkPhase) * 0.55;
+                heroLeftLeg.rotation.x = swing;
+                heroRightLeg.rotation.x = -swing;
+                heroLeftArm.rotation.x = -swing * 0.8;
+                heroRightArm.rotation.x = swing * 0.8;
+
+                checkpointsData.forEach(cp => {
+                    if (!cp.triggered && Math.abs(heroState.z - cp.z) < 2.2) {
+                        cp.triggered = true;
+                        playTone(659.25, 0.2, 'sine', 0.13);
+                        showFloatingMemory(cp.title, cp.text, 4800);
+                        spawn3DBurst(new THREE.Vector3(heroState.x, 2, cp.z), 0xfde047, 25);
+                    }
+                });
+
+                heartMeshes.forEach(h => {
+                    if (!h.userData.collected) {
+                        const dist = Math.hypot(heroState.x - h.position.x, heroState.z - h.position.z);
+                        if (dist < 1.35 && Math.abs((heroState.y + 1.2) - h.position.y) < 1.6) {
+                            h.userData.collected = true;
+                            h.visible = false;
+                            heartsCount++;
+                            document.getElementById('heartsVal').textContent = heartsCount;
+                            playTone(720, 0.14, 'sine', 0.12);
+                            spawn3DBurst(h.position, 0xfb7185, 16);
+                        }
+                    }
+                });
+
+                keyMeshes.forEach(k => {
+                    if (!k.userData.collected) {
+                        const dist = Math.hypot(heroState.x - k.position.x, heroState.z - k.position.z);
+                        if (dist < 1.55 && Math.abs((heroState.y + 1.2) - k.position.y) < 1.8) {
+                            k.userData.collected = true;
+                            k.visible = false;
+                            keysCount++;
+                            document.getElementById('keysVal').textContent = keysCount;
+                            playTone(587.33, 0.12, 'sine', 0.15);
+                            setTimeout(() => playTone(880, 0.22, 'sine', 0.15), 90);
+                            spawn3DBurst(k.position, 0xfbbf24, 30);
+
+                            if (keysCount < 3) {
+                                showFloatingMemory(`لقيت ${k.userData.label}! 🔑`, `عاش! جمعت ${keysCount} من 3 مفاتيح ❤️`, 3200);
+                            } else {
+                                gateOpen = true;
+                                showFloatingMemory('اتفتحت بوابة المستقبل! ✨🔓', 'جمعت كل المفاتيح! كمل طريقك للآخر عشان المفاجأة ❤️', 4500);
+                            }
+                        }
+                    }
+                });
+
+                const pct = Math.min(100, Math.max(2, Math.round((Math.abs(heroState.z) / Math.abs(PATH_END_Z - 3.5)) * 100)));
+                document.getElementById('progressBar').style.width = pct + '%';
+
+                const stageLbl = document.getElementById('stageLabel');
+                if (heroState.z > -115) stageLbl.textContent = '١. طريق الذكريات';
+                else if (heroState.z > GATE_Z) stageLbl.textContent = '٢. مفاتيح القلب';
+                else stageLbl.textContent = '٣. نهاية الطريق 💍';
+
+                // الوصول للعروسة وطلب الزواج في نهاية المسار المنحني
+                const endCenterX = getPathCenterX(PATH_END_Z);
+                if (!proposalShown && heroState.z <= PATH_END_Z + 3.2) {
+                    proposalShown = true;
+                    gameState = 'PROPOSAL';
+                    heroState.x = endCenterX;
+                    heroState.z = PATH_END_Z + 2.4;
+                    heroState.y = 0.25;
+                    heroState.rotY = Math.PI;
+                    heroState.kneeling = true;
+
+                    // وضعية الركوع وتقديم الخاتم
+                    heroGroup.position.y = -0.15;
+                    heroLeftLeg.rotation.x = -1.1;
+                    heroRightLeg.rotation.x = 1.1;
+                    heroLeftArm.rotation.x = -1.1;
+                    heroRightArm.rotation.x = -1.1;
+                    ringBoxMesh.visible = true;
+
+                    document.getElementById('touchControls').classList.add('hidden');
+                    playFanfare();
+                    spawn3DBurst(new THREE.Vector3(endCenterX, 2.5, PATH_END_Z), 0xfde047, 45);
+
+                    setTimeout(() => {
+                        const modal = document.getElementById('proposalModal');
+                        modal.classList.remove('hidden');
+                        modal.classList.add('flex');
+                        initProposalButtons();
+                    }, 1000);
+                }
+            }
+
+            heroGroup.position.x = heroState.x;
+            heroGroup.position.z = heroState.z;
+            if (!heroState.kneeling) {
+                heroGroup.position.y = heroState.y;
+            }
+            heroGroup.rotation.y = heroState.rotY;
+            heroState.pointLight.position.set(heroState.x, heroState.y + 3.2, heroState.z);
+
+            if (gameState === 'PROPOSAL' || gameState === 'CELEBRATION') {
+                const endCenterX = getPathCenterX(PATH_END_Z);
+                const camTargetPos = new THREE.Vector3(endCenterX + 4.2, 2.8, PATH_END_Z + 3.2);
+                camera.position.lerp(camTargetPos, 0.05);
+                camera.lookAt(endCenterX, 1.5, PATH_END_Z + 0.8);
+
+                if (gameState === 'CELEBRATION') {
+                    brideGroup.position.y = 0.25 + Math.abs(Math.sin(clockTick * 6)) * 0.35;
+                    if (Math.floor(clockTick * 60) % 28 === 0) {
+                        const rx = endCenterX + (Math.random() - 0.5) * 14;
+                        const ry = 4 + Math.random() * 5;
+                        const rz = PATH_END_Z - 4 + (Math.random() - 0.5) * 8;
+                        const cols = [0xfb7185, 0xfbbf24, 0x60a5fa, 0xf472b6];
+                        spawn3DBurst(new THREE.Vector3(rx, ry, rz), cols[Math.floor(Math.random() * cols.length)], 38);
+                    }
+                }
+            } else {
+                const aheadCenterX = getPathCenterX(heroState.z - 8);
+                const desiredCamPos = new THREE.Vector3(
+                    heroState.x * 0.85,
+                    heroState.y + 4.8,
+                    heroState.z + 8.6
+                );
+                camera.position.lerp(desiredCamPos, 0.09);
+                camera.lookAt((heroState.x + aheadCenterX) * 0.5, heroState.y + 1.5, heroState.z - 6.5);
+            }
+
+            for (let i = particleSystems.length - 1; i >= 0; i--) {
+                const ps = particleSystems[i];
+                ps.life -= 0.022;
+                ps.mesh.material.opacity = Math.max(0, ps.life);
+                const posArr = ps.mesh.geometry.attributes.position.array;
+                for (let j = 0; j < ps.velocities.length; j += 3) {
+                    posArr[j] += ps.velocities[j];
+                    posArr[j + 1] += ps.velocities[j + 1];
+                    posArr[j + 2] += ps.velocities[j + 2];
+                    ps.velocities[j + 1] -= 0.004;
+                }
+                ps.mesh.geometry.attributes.position.needsUpdate = true;
+
+                if (ps.life <= 0) {
+                    scene.remove(ps.mesh);
+                    particleSystems.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(updateWorld);
+        }
+
+        /* =========================================================
+           7. بدء اللعبة، طلب الزواج، وتحويل زرار (لأ) إلى (آه)
+           ========================================================= */
+        function startGame() {
+            initAudio();
+            startMusic();
+            playFanfare();
+
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('touchControls').classList.remove('hidden');
+            gameState = 'PLAYING';
+            showFloatingMemory('يلا نبدأ مغامرتنا! 🚀❤️', 'اتحرك لقدام واجمع القلوب ومفاتيح القلب التلاتة!', 4200);
+        }
+
+        let noTransformed = false;
+
+        function initProposalButtons() {
+            noTransformed = false;
+            const noBtn = document.getElementById('noBtn');
+            const hint = document.getElementById('noTrickHint');
+
+            noBtn.textContent = 'لأ 🙈';
+            noBtn.className = "w-full sm:flex-1 py-4 px-6 bg-gray-200 text-gray-700 font-bold text-xl rounded-2xl shadow transition-all duration-200 cursor-pointer";
+            hint.style.opacity = '0';
+
+            function turnNoToYes(e) {
+                if (!noTransformed) {
+                    if (e) e.preventDefault();
+                    noTransformed = true;
+                    playTone(784, 0.16, 'sine', 0.15);
+
+                    noBtn.textContent = 'آه طبعاً ❤️';
+                    noBtn.className = "w-full sm:flex-1 py-4 px-6 bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-xl rounded-2xl shadow-lg shadow-rose-300 scale-105 transition-all duration-200 cursor-pointer animate-shake";
+                    hint.style.opacity = '1';
+                } else {
+                    acceptProposal();
+                }
+            }
+
+            noBtn.onmouseenter = turnNoToYes;
+            noBtn.ontouchstart = turnNoToYes;
+            noBtn.onclick = turnNoToYes;
+        }
+
+        function acceptProposal() {
+            document.getElementById('proposalModal').classList.add('hidden');
+            document.getElementById('proposalModal').classList.remove('flex');
+            document.getElementById('celebrationCard').classList.remove('hidden');
+
+            const endCenterX = getPathCenterX(PATH_END_Z);
+            gameState = 'CELEBRATION';
+            playFanfare();
+            setTimeout(playFanfare, 450);
+            spawn3DBurst(new THREE.Vector3(endCenterX, 4.5, PATH_END_Z - 2), 0xfb7185, 60);
+        }
+
+        function resetGame() {
+            document.getElementById('celebrationCard').classList.add('hidden');
+            document.getElementById('touchControls').classList.remove('hidden');
+
+            heroState.x = 0;
+            heroState.y = 0;
+            heroState.z = 0;
+            heroState.vy = 0;
+            heroState.rotY = Math.PI;
+            heroState.kneeling = false;
+            heroLeftLeg.rotation.x = 0;
+            heroRightLeg.rotation.x = 0;
+            heroLeftArm.rotation.x = 0;
+            heroRightArm.rotation.x = 0;
+            ringBoxMesh.visible = false;
+
+            heartsCount = 0;
+            keysCount = 0;
+            gateOpen = false;
+            gateOpenProgress = 0;
+            proposalShown = false;
+
+            document.getElementById('heartsVal').textContent = '0';
+            document.getElementById('keysVal').textContent = '0';
+            buildCollectiblesAndGate();
+            applyConfigToUI();
+            gameState = 'PLAYING';
+        }
+
+        window.onload = function () {
+            loadConfig();
+            init3DScene();
+            applyConfigToUI();
+            updateWorld();
+        };
+    </script>
+</body>
+</html>
